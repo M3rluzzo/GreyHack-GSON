@@ -3,19 +3,21 @@
 // usage: greybel execute test_runner.src
 // dependencies: all the test modules in /tests/
 
-import_code("gson_util")
+import_code("../gson_object.src")
+import_code("../gson.src")
+import_code("../gson_util.src")
 
 // grab the test framework
-import_code("tests/test_framework.src")
+import_code("test_framework.src")
 
 // import all test modules  
-import_code("tests/test_stringify.src")
-import_code("tests/test_parse.src")
-import_code("tests/test_gson_features.src")
-import_code("tests/test_edge_cases.src")
-import_code("tests/test_error_handling.src")
-import_code("tests/test_performance.src")
-import_code("tests/test_advanced_edge_cases.src")
+import_code("test_stringify.src")
+import_code("test_parse.src")
+import_code("test_gson_features.src")
+import_code("test_edge_cases.src")
+import_code("test_error_handling.src")
+import_code("test_performance.src")
+import_code("test_advanced_edge_cases.src")
 
 // main test runner
 // =============================================================================

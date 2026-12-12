@@ -24,12 +24,12 @@ GSON.Parse = function(_gsonString)
 end function
 
 // stringify any data to gson
+// _indent = 0 -> compact output, anything else -> pretty output (4 spaces per level)
 GSON.Stringify = function(_data, _indent = 0)
-	result = self._Stringify(_data, _indent, self._GeneratePadding(_indent))
-	if _indent == 0 then
-		return result.replace(char(10), "").replace("    ", "")
-	end if
-	return result
+	// compact mode is built directly instead of stripping newlines/spaces afterwards,
+	// which also corrupted string values containing newlines or 4 spaces
+	self._pretty = _indent != 0
+	return self._Stringify(_data, 0, "")
 end function
 
 GSON._Stringify = function(_obj, _indent, _spaces)
@@ -51,8 +51,12 @@ GSON._StringifyContainer = function(_container, _indent, _spaces, _isArray, _ope
     end if
 
     nextIndent = _indent + 1
-    nextSpaces = self._GeneratePadding(nextIndent)
-    newline = char(10)
+    nextSpaces = ""
+    newline = ""
+    if self._pretty then
+        nextSpaces = self._GeneratePadding(nextIndent)
+        newline = char(10)
+    end if
 
     parts = []
     if _isArray then
@@ -66,7 +70,9 @@ GSON._StringifyContainer = function(_container, _indent, _spaces, _isArray, _ope
         end for
     end if
 
-    return _openChar + newline + parts.join("," + newline) + newline + _spaces + _closeChar
+    closingSpaces = ""
+    if self._pretty then closingSpaces = _spaces
+    return _openChar + newline + parts.join("," + newline) + newline + closingSpaces + _closeChar
 end function
 
 // padding generation - string multiplication

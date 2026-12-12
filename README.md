@@ -28,7 +28,7 @@
 
 **Performance Beast** - Fast as a bullet in the netland
 
-**Complete Testing** - 53/53 tests passed, just like ThreeDog likes it!
+**Complete Testing** - 146/146 tests passed on greybel-js 3.7.12 (`greybel execute test_unified.src` and `cd tests && greybel execute test_runner.src`), just like ThreeDog likes it!
 
 ## ⚡ Quick Start - Put Your Headphones On!
 

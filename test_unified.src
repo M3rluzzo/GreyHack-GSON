@@ -100,24 +100,24 @@ test_assert(typeof(item) == "map" and item.hasIndex("__isa"), "gson item creatio
 item.Set("name", "test")
 item.Set("value", 42)
 test_assert(item.Get("name") == "test", "gson item object get/set")
-test_assert(item.len() == 2, "gson item object length")
+test_assert(item.Count == 2, "gson item object length")
 
 // test array mode
 arr_item = GSON_OBJECT.New
 arr_item.Set(0, "first")
 arr_item.Set(1, "second")
 test_assert(arr_item.Get(0) == "first", "gson item array access")
-test_assert(arr_item.len() == 2, "gson item array length")
+test_assert(arr_item.Count == 2, "gson item array length")
 
 // test array push
-arr_item.push("third")
+arr_item.Push("third")
 test_assert(arr_item.Get(2) == "third", "gson item push method")
-test_assert(arr_item.len() == 3, "gson item length after push")
+test_assert(arr_item.Count == 3, "gson item length after push")
 
 // test parsing with gson api
 parse_test = GSON.Parse("{'data': [1, 2, 3], 'active': 1}")
-test_assert(TypeOf(parse_test) == "gsonboject", "gson parse returns gson item")
-test_assert(parse_test.Get(1) == 2, "gson parse nested access")
+test_assert(TypeOf(parse_test) == "gsonobject", "gson parse returns gson item")
+test_assert(parse_test.Get("data")[1] == 2, "gson parse nested access")
 
 // test gson stringify api
 api_str = GSON.Stringify({"test": "value"})

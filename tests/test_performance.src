@@ -15,11 +15,11 @@ test_performance = function()
     end for
     
     start_time = time
-    json_str = GsonUtil.stringify(large_array)
+    json_str = GSON.Stringify(large_array)
     stringify_time = time - start_time
     
     start_time = time
-    parsed = GsonUtil.parse(json_str)
+    parsed = GSON.Parse(json_str)
     parse_time = time - start_time
     
     print("Large array (1000 items):")
@@ -52,10 +52,10 @@ test_deep_nesting = function()
     
     // Test stringify/parse
     start_time = time
-    json_str = GsonUtil.stringify(deep_obj)
+    json_str = GSON.Stringify(deep_obj)
     parse_time = time - start_time
     
-    parsed = GsonUtil.parse(json_str)
+    parsed = GSON.Parse(json_str)
     
     assert(parsed["level"] == 1, "Deep nesting - root level")
     assert(parsed["nested"]["level"] == 2, "Deep nesting - second level")
