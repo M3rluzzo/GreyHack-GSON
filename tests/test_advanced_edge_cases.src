@@ -1,7 +1,7 @@
 // advanced edge cases tests
 // the nasty stuff that breaks most parsers
 
-import_code("test_framework")
+// framework already loaded by test_runner.src
 
 test_unicode_and_extended_chars = function()
     print("")
@@ -15,8 +15,8 @@ test_unicode_and_extended_chars = function()
         "cubed": char(179)      // ³
     }
     
-    gson_str = GsonUtil.stringify(extended_chars)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(extended_chars)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed["degree"], char(176), "Extended char - degree symbol")
     assert_equals(parsed["plusminus"], char(177), "Extended char - plus/minus")
@@ -33,8 +33,8 @@ test_extreme_string_lengths = function()
     end for
     
     obj = {"long_text": long_string}
-    gson_str = GsonUtil.stringify(obj)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(obj)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed["long_text"].len, long_string.len, "Extreme string length preservation")
     assert_equals(parsed["long_text"], long_string, "Extreme string content preservation")
@@ -50,8 +50,8 @@ test_nested_quotes_and_escapes = function()
         "mixed": "He said 'I\'m going' today"
     }
     
-    gson_str = GsonUtil.stringify(complex_quotes)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(complex_quotes)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed["simple"], "'hello'", "Simple quotes in string")
     assert_equals(parsed["nested"], "'say 'hello' world'", "Nested quotes handling")
@@ -70,8 +70,8 @@ test_numeric_edge_cases = function()
         "decimal": 123.456789
     }
     
-    gson_str = GsonUtil.stringify(numeric_edges)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(numeric_edges)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed["zero"], 0, "Zero handling")
     assert_equals(parsed["large_positive"], 999999999, "Large positive number")
@@ -89,8 +89,8 @@ test_array_edge_cases = function()
         "deeply_nested": [[[[[["deep"]]]]]]
     }
     
-    gson_str = GsonUtil.stringify(edge_arrays)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(edge_arrays)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed["single_null"].len, 1, "Single null array length")
     assert_equals(typeof(parsed["single_null"][0]), "null", "Single null array content")
@@ -109,8 +109,8 @@ test_object_key_edge_cases = function()
     special_keys["key'with'quotes"] = "quoted_key"
     special_keys["123"] = "numeric_string_key"
     
-    gson_str = GsonUtil.stringify(special_keys)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(special_keys)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed[""], "empty_key", "Empty string key")
     assert_equals(parsed[" "], "space_key", "Space-only key")
@@ -128,7 +128,7 @@ end function
 //     parent["child"] = child
 //     
 //     // This should not crash or hang
-//     gson_str = GsonUtil.stringify(parent)
+//     gson_str = GSON.Stringify(parent)
 //     assert(gson_str != null, "Circular reference stringify doesn't crash")
 //     assert(gson_str.len > 10, "Circular reference produces some output")
 //     
@@ -147,8 +147,8 @@ test_safe_recursion_limits = function()
         current = current["next"]
     end for
     
-    gson_str = GsonUtil.stringify(nested_obj)
-    parsed = GsonUtil.parse(gson_str)
+    gson_str = GSON.Stringify(nested_obj)
+    parsed = GSON.Parse(gson_str)
     
     assert_equals(parsed["level"], 1, "Safe recursion - root level")
     assert_equals(parsed["next"]["level"], 2, "Safe recursion - second level")
@@ -161,7 +161,7 @@ run_advanced_edge_case_tests = function()
     print("the stuff that usually breaks parsers")
     print("")
     
-    reset_test_results()
+    // no reset here: test_runner.src reports the totals of the whole suite
     
     test_unicode_and_extended_chars()
     test_extreme_string_lengths()

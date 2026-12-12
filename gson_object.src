@@ -4,6 +4,7 @@
 GSON_OBJECT = {}
 
 GSON_OBJECT.Get = function(_key, _default_value = null)
+    _key = str(_key) // Set stores keys as strings, so Get(0) must look up "0"
     if self.hasIndex(_key) then return self[_key]
 	if _default_value != null then return _default_value
 	return null
@@ -21,7 +22,17 @@ GSON_OBJECT.indexes = function()
 end function
 
 GSON_OBJECT.Has = function(_key)
-    return self.hasIndex(locals._key)
+    return self.hasIndex(str(locals._key))
+end function
+
+// number of user keys (len() would also count __isa)
+GSON_OBJECT.Count = function()
+    return self.indexes.len
+end function
+
+// array mode: append at the next numeric index ("0", "1", ...)
+GSON_OBJECT.Push = function(_value)
+    self.Set(self.Count, @_value)
 end function
 
 GSON_OBJECT.New = function(_data = null)

@@ -9,21 +9,21 @@ test_edge_cases = function()
     print("\n=== Testing Edge Cases ===")
     
     // Empty input
-    result = GsonUtil.parse("")
+    result = GSON.Parse("")
     assert_equals(result, null, "Parse empty string")
     
-    result = GsonUtil.parse(null)
+    result = GSON.Parse(null)
     assert_equals(result, null, "Parse null input")
     
     // Whitespace handling
-    result = GsonUtil.parse("  'hello'  ")
+    result = GSON.Parse("  'hello'  ")
     assert_equals(result, "hello", "Parse with whitespace")
     
-    result = GsonUtil.parse("  {  'key'  :  'value'  }  ")
+    result = GSON.Parse("  {  'key'  :  'value'  }  ")
     assert_equals(result["key"], "value", "Parse object with whitespace")
     
     // Special characters in strings
-    result = GsonUtil.parse("'line1" + char(10) + "line2'")
+    result = GSON.Parse("'line1" + char(10) + "line2'")
     assert(result.indexOf(char(10)) != null, "Parse string with newline")
 end function
 
@@ -44,8 +44,8 @@ test_complex_objects = function()
     }
     
     // Stringify and parse back
-    json_str = GsonUtil.stringify(complex_obj)
-    parsed = GsonUtil.parse(json_str)
+    json_str = GSON.Stringify(complex_obj)
+    parsed = GSON.Parse(json_str)
     
     if parsed != null then
         assert(typeof(parsed["users"]) == "list", "Complex object - users is list")
@@ -74,9 +74,9 @@ test_round_trip = function()
     
     for i in range(0, test_cases.len - 1)
         original = test_cases[i]
-        json_str = GsonUtil.stringify(original)
-        parsed = GsonUtil.parse(json_str)
-        json_str2 = GsonUtil.stringify(parsed)
+        json_str = GSON.Stringify(original)
+        parsed = GSON.Parse(json_str)
+        json_str2 = GSON.Stringify(parsed)
         
         // For complex objects, we check structural equivalence
         if typeof(original) == "map" or typeof(original) == "list" then

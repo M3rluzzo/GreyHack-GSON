@@ -18,7 +18,7 @@ test_error_handling = function()
     ]
     
     for invalid in invalid_cases
-        result = GsonUtil.parse(invalid)
+        result = GSON.Parse(invalid)
         // Should not crash, might return partial or null result
         assert(result != null or result == null, "Error handling - " + invalid)
     end for
@@ -37,7 +37,7 @@ test_malformed_input = function()
     ]
     
     for malformed in malformed_cases
-        result = GsonUtil.parse(malformed)
+        result = GSON.Parse(malformed)
         // Should handle gracefully without crashing
         assert(true, "Malformed input handled - " + malformed)
     end for
