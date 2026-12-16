@@ -1,80 +1,340 @@
-TypeOf = function(_obj)
-	result = typeof(_obj)
-	if result == "map" and _obj.hasIndex("__isa") and _obj.__isa == GSON_OBJECT then
-		return "gsonobject"
-	end if
-	return result
-end function
-
 // =============================================================================
 // PIP-B0II Framework - Gson (GreyScript Object Notation) Module
-// Enhanced JSON with GreyScript-specific features and single quotes
 // =============================================================================
-GSON = {}
-
-// main api - parse, stringify, file operations
+// Two layers, on purpose:
+//  - in memory, entities (Device, ScanResult...) keep live game objects
+//    (shell, computer, router, file...) so we can keep calling the game API;
+//  - on disk we only write a data snapshot. Live objects cannot outlive the
+//    script, so Stringify leaves them out and Parse gives back plain data,
+//    ready to be re-attached to fresh objects ("rehydrated").
+// Output is standard JSON (double quotes, true/false as 1/0, null), so a
+// snapshot can also be read outside the game. Parse also accepts the old
+// single-quoted GSON files.
 // =============================================================================
-GSON.Parse = function(_gsonString)
-    if _gsonString == null or _gsonString.len == 0 then return null
-    cleanString = GSON_UTIL._StripWhitespace(_gsonString)
-    if cleanString.len == 0 then return null
+#import GsonObject from "gson_object"
+Gson = {}
 
-	value = GSON_UTIL._Parse(cleanString)
-    return GSON_UTIL._DeepUnescape(value)
+// last parse error ("" when the last Parse succeeded)
+Gson.lastError = ""
+
+// only these types are data; everything else (functions, shells, routers,
+// files, ports, libs...) is a live object and is skipped
+Gson._dataTypes = ["string", "number", "list", "map", "gsonobject"]
+
+// marker used to break reference cycles while writing
+Gson._visitKey = "__gsonVisiting"
+
+// =============================================================================
+// STRINGIFY
+// =============================================================================
+// _indent = 0 -> compact, otherwise pretty with 4 spaces per level
+Gson.Stringify = function(_data, _indent = 0)
+	parts = []
+	self._Write(@_data, parts, 0, _indent != 0)
+	return parts.join("")
 end function
 
-// stringify any data to gson
-GSON.Stringify = function(_data, _indent = 0)
-	result = self._Stringify(_data, _indent, self._GeneratePadding(_indent))
-	if _indent == 0 then
-		return result.replace(char(10), "").replace("    ", "")
+Gson.IsData = function(_value)
+	if @_value == null then return true
+	return self._dataTypes.indexOf(GsonObject.TypeOf(@_value)) != null
+end function
+
+Gson._Pad = function(_depth)
+	if _depth <= 0 then return ""
+	return "    " * _depth
+end function
+
+Gson._Hex4 = function(_n)
+	digits = "0123456789abcdef"
+	s = ""
+	for i in range(1, 4)
+		s = digits[_n % 16] + s
+		_n = floor(_n / 16)
+	end for
+	return s
+end function
+
+Gson._Quote = function(_s)
+	out = []
+	for c in _s
+		code = c.code
+		if c == char(34) then
+			out.push("\" + char(34))
+		else if c == "\" then
+			out.push("\\")
+		else if code == 10 then
+			out.push("\n")
+		else if code == 13 then
+			out.push("\r")
+		else if code == 9 then
+			out.push("\t")
+		else if code < 32 or code > 126 then
+			out.push("\u" + self._Hex4(code))
+		else
+			out.push(c)
+		end if
+	end for
+	return char(34) + out.join("") + char(34)
+end function
+
+// keys worth writing: no internals (__isa, markers), no live objects
+Gson._DataKeys = function(_map)
+	keys = []
+	for kv in _map
+		key = @kv.key
+		tk = typeof(@key)
+		if tk != "string" and tk != "number" then continue
+		sKey = str(key)
+		if sKey.len >= 2 and sKey[:2] == "__" then continue
+		if not self.IsData(@kv.value) then continue
+		keys.push(key)
+	end for
+	return keys
+end function
+
+Gson._Write = function(_value, _parts, _depth, _pretty)
+	if @_value == null then
+		_parts.push("null")
+		return
 	end if
-	return result
+	t = GsonObject.TypeOf(@_value)
+	if t == "number" then
+		_parts.push(str(_value))
+	else if t == "string" then
+		_parts.push(self._Quote(_value))
+	else if t == "list" then
+		self._WriteList(_value, _parts, _depth, _pretty)
+	else if t == "map" or t == "gsonobject" then
+		self._WriteMap(_value, _parts, _depth, _pretty)
+	else
+		_parts.push("null") // live object inside a list: keep the position
+	end if
 end function
 
-GSON._Stringify = function(_obj, _indent, _spaces)
-    if _obj == null then return "null"
-
-    obj_type = TypeOf(_obj)
-	
-    if obj_type == "number" then return "" + _obj
-    if obj_type == "string" then return "'" + _obj.replace("'", "\'") + "'"
-    if obj_type == "list" then return self._StringifyContainer(_obj, _indent, _spaces, true, "[", "]")
-	if obj_type == "gsonobject" or obj_type == "map" then return self._StringifyContainer(_obj, _indent, _spaces, false, "{", "}")
-	exit("Something went very wrong..")
-    return "nope"
+Gson._WriteList = function(_list, _parts, _depth, _pretty)
+	if _list.len == 0 then
+		_parts.push("[]")
+		return
+	end if
+	_parts.push("[")
+	first = true
+	for item in _list
+		if not first then _parts.push(",")
+		first = false
+		if _pretty then _parts.push(char(10) + self._Pad(_depth + 1))
+		self._Write(@item, _parts, _depth + 1, _pretty)
+	end for
+	if _pretty then _parts.push(char(10) + self._Pad(_depth))
+	_parts.push("]")
 end function
 
-GSON._StringifyContainer = function(_container, _indent, _spaces, _isArray, _openChar, _closeChar)
-    if (_isArray and _container.len == 0) or (not _isArray and _container.indexes.len == 0) then
-        return _openChar + _closeChar
-    end if
-
-    nextIndent = _indent + 1
-    nextSpaces = self._GeneratePadding(nextIndent)
-    newline = char(10)
-
-    parts = []
-    if _isArray then
-        for item in _container
-            parts.push(nextSpaces + self._Stringify(item, nextIndent, nextSpaces))
-        end for
-    else
-        for key in _container.indexes
-            value_str = self._Stringify(_container[key], nextIndent, nextSpaces)
-            parts.push(nextSpaces + "'" + key + "': " + value_str)
-        end for
-    end if
-
-    return _openChar + newline + parts.join("," + newline) + newline + _spaces + _closeChar
+Gson._WriteMap = function(_map, _parts, _depth, _pretty)
+	// a map that is already being written up the chain is a cycle
+	if _map.hasIndex(self._visitKey) then
+		_parts.push("null")
+		return
+	end if
+	keys = self._DataKeys(_map)
+	if keys.len == 0 then
+		_parts.push("{}")
+		return
+	end if
+	_map[self._visitKey] = 1
+	_parts.push("{")
+	sep = ":"
+	if _pretty then sep = ": "
+	first = true
+	for key in keys
+		if not first then _parts.push(",")
+		first = false
+		if _pretty then _parts.push(char(10) + self._Pad(_depth + 1))
+		_parts.push(self._Quote(str(key)) + sep)
+		self._Write(@_map[key], _parts, _depth + 1, _pretty)
+	end for
+	_map.remove(self._visitKey)
+	if _pretty then _parts.push(char(10) + self._Pad(_depth))
+	_parts.push("}")
 end function
 
-// padding generation - string multiplication
-GSON._GeneratePadding = function(_indent)
-    if _indent == 0 then return ""
-    return ("    " * _indent)
-end function
-
-// file operations
 // =============================================================================
-// To be Remimplemented
+// PARSE
+// =============================================================================
+// returns GsonObject / list / string / number / null.
+// On error returns null and sets Gson.lastError ("... at position N").
+Gson.Parse = function(_text)
+	self.lastError = ""
+	if _text == null or _text.len == 0 then
+		self.lastError = "empty input"
+		return null
+	end if
+	p = {"s": _text, "i": 0, "n": _text.len, "err": ""}
+	self._SkipSpaces(p)
+	value = self._ReadValue(p)
+	if p.err == "" then
+		self._SkipSpaces(p)
+		if p.i < p.n then self._Fail(p, "unexpected '" + p.s[p.i] + "' after the end")
+	end if
+	if p.err != "" then
+		self.lastError = p.err
+		return null
+	end if
+	return value
+end function
+
+Gson._Fail = function(_p, _message)
+	if _p.err == "" then _p.err = _message + " at position " + _p.i
+	return null
+end function
+
+Gson._SkipSpaces = function(_p)
+	while _p.i < _p.n
+		code = _p.s[_p.i].code
+		if code != 32 and code != 9 and code != 10 and code != 13 then return
+		_p.i = _p.i + 1
+	end while
+end function
+
+Gson._ReadValue = function(_p)
+	if _p.i >= _p.n then return self._Fail(_p, "unexpected end of input")
+	c = _p.s[_p.i]
+	if c == "{" then return self._ReadObject(_p)
+	if c == "[" then return self._ReadList(_p)
+	if c == char(34) or c == "'" then return self._ReadString(_p)
+	if c == "-" or (c >= "0" and c <= "9") then return self._ReadNumber(_p)
+	for word in [["true", 1], ["false", 0], ["null", null]]
+		w = word[0]
+		if _p.s[_p.i : _p.i + w.len] == w then
+			_p.i = _p.i + w.len
+			return word[1]
+		end if
+	end for
+	return self._Fail(_p, "unexpected '" + c + "'")
+end function
+
+Gson._ReadObject = function(_p)
+	obj = GsonObject.New
+	_p.i = _p.i + 1 // {
+	self._SkipSpaces(_p)
+	if _p.i < _p.n and _p.s[_p.i] == "}" then
+		_p.i = _p.i + 1
+		return obj
+	end if
+	while true
+		self._SkipSpaces(_p)
+		if _p.i >= _p.n or (_p.s[_p.i] != char(34) and _p.s[_p.i] != "'") then return self._Fail(_p, "expected a quoted key")
+		key = self._ReadString(_p)
+		if _p.err != "" then return null
+		self._SkipSpaces(_p)
+		if _p.i >= _p.n or _p.s[_p.i] != ":" then return self._Fail(_p, "expected ':' after key " + key)
+		_p.i = _p.i + 1
+		self._SkipSpaces(_p)
+		value = self._ReadValue(_p)
+		if _p.err != "" then return null
+		obj[key] = @value
+		self._SkipSpaces(_p)
+		if _p.i >= _p.n then return self._Fail(_p, "missing '}'")
+		c = _p.s[_p.i]
+		_p.i = _p.i + 1
+		if c == "}" then return obj
+		if c != "," then
+			_p.i = _p.i - 1
+			return self._Fail(_p, "expected ',' or '}'")
+		end if
+	end while
+end function
+
+Gson._ReadList = function(_p)
+	list = []
+	_p.i = _p.i + 1 // [
+	self._SkipSpaces(_p)
+	if _p.i < _p.n and _p.s[_p.i] == "]" then
+		_p.i = _p.i + 1
+		return list
+	end if
+	while true
+		self._SkipSpaces(_p)
+		value = self._ReadValue(_p)
+		if _p.err != "" then return null
+		list.push(@value)
+		self._SkipSpaces(_p)
+		if _p.i >= _p.n then return self._Fail(_p, "missing ']'")
+		c = _p.s[_p.i]
+		_p.i = _p.i + 1
+		if c == "]" then return list
+		if c != "," then
+			_p.i = _p.i - 1
+			return self._Fail(_p, "expected ',' or ']'")
+		end if
+	end while
+end function
+
+Gson._escapes = {"n": char(10), "r": char(13), "t": char(9), "b": char(8), "f": char(12), "/": "/", "\": "\", "'": "'"}
+Gson._escapes[char(34)] = char(34)
+
+Gson._ReadString = function(_p)
+	quote = _p.s[_p.i]
+	_p.i = _p.i + 1
+	out = []
+	start = _p.i
+	while _p.i < _p.n
+		c = _p.s[_p.i]
+		if c == quote then
+			out.push(_p.s[start : _p.i])
+			_p.i = _p.i + 1
+			return out.join("")
+		end if
+		if c == "\" then
+			out.push(_p.s[start : _p.i])
+			if _p.i + 1 >= _p.n then break
+			e = _p.s[_p.i + 1]
+			if e == "u" and _p.i + 5 < _p.n then
+				out.push(char(self._HexValue(_p.s[_p.i + 2 : _p.i + 6])))
+				_p.i = _p.i + 6
+			else if self._escapes.hasIndex(e) then
+				out.push(self._escapes[e])
+				_p.i = _p.i + 2
+			else
+				return self._Fail(_p, "invalid escape \" + e)
+			end if
+			start = _p.i
+			continue
+		end if
+		_p.i = _p.i + 1
+	end while
+	return self._Fail(_p, "unterminated string")
+end function
+
+Gson._HexValue = function(_h)
+	digits = "0123456789abcdef"
+	v = 0
+	for c in _h.lower
+		d = digits.indexOf(c)
+		if d == null then return 63 // "?"
+		v = v * 16 + d
+	end for
+	return v
+end function
+
+Gson._ReadNumber = function(_p)
+	start = _p.i
+	if _p.s[_p.i] == "-" then _p.i = _p.i + 1
+	while _p.i < _p.n and "0123456789.eE+-".indexOf(_p.s[_p.i]) != null
+		_p.i = _p.i + 1
+	end while
+	text = _p.s[start : _p.i]
+	number = text.val
+	// val gives 0 for garbage: accept 0 only if the text is really a zero
+	isZero = false
+	for c in text
+		if "123456789".indexOf(c) != null then break
+		if c == "e" or c == "E" then break
+		isZero = true
+	end for
+	if text == "-" or (number == 0 and not isZero) then
+		_p.i = start
+		return self._Fail(_p, "invalid number '" + text + "'")
+	end if
+	return number
+end function
+
+module.exports = Gson
